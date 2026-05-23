@@ -1,98 +1,164 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState, useCallback } from "react";
+import { router } from "expo-router";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import Habit from "@/models/Habit";
+import { loadHabits, saveHabits } from "@/services/habitStorage";
+import WeekdayDisplay from "@/components/WeekdayDisplay";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Colors } from "@/constants/colors";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function Index() {
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [expandedHabitTitles, setExpandedHabitTitles] = useState<Set<string>>(
+    new Set(),
+  );
 
-export default function HomeScreen() {
+  async function fetchHabits() {
+    const loadedHabits = await loadHabits();
+    setHabits(loadedHabits);
+  }
+
+  function toggleExpanded(title: string) {
+    setExpandedHabitTitles((current) => {
+      const next = new Set(current);
+
+      if (next.has(title)) {
+        next.delete(title);
+      } else {
+        next.add(title);
+      }
+
+      return next;
+    });
+  }
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchHabits();
+    }, []),
+  );
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View style={styles.screen}>
+      <View style={styles.header}></View>
+      <View style={styles.settingsContainer}>
+        <Pressable
+          onPress={() => {
+            router.push("/settings");
+          }}
+        >
+          <Ionicons name={"settings-outline"} size={25} />
+        </Pressable>
+      </View>
+      <ScrollView contentContainerStyle={styles.container}>
+        {habits.map((habit, index) => {
+          const isExpanded = expandedHabitTitles.has(habit.title);
+          const streak = habit.calculateStreak();
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+          return (
+            <Pressable
+              key={`${habit.title}-${index}`}
+              style={[styles.habitContainer]}
+              onPress={() => toggleExpanded(habit.title)}
+            >
+              <View style={styles.habitHeader}>
+                <Text>{habit.title}</Text>
+                <View style={styles.streakContainer}>
+                  <Text>{streak}</Text>
+                  {streak >= 0 && <Text>🔥</Text>}
+                </View>
+              </View>
+
+              {isExpanded && (
+                <View style={styles.expandedContent}>
+                  <Text>{habit.description}</Text>
+                  <Text>
+                    Days:{" "}
+                    {habit.daysOfWeek.length > 0
+                      ? habit.daysOfWeek.join(", ")
+                      : "None"}
+                  </Text>
+                  <WeekdayDisplay
+                    selected={habit.daysOfWeek}
+                    color={habit.color}
+                  />
+                  <Text>Created: {habit.dateCreated.toLocaleDateString()}</Text>
+                  <Pressable
+                    style={[styles.button, { backgroundColor: habit.color }]}
+                    onPress={() => {
+                      router.push({
+                        pathname: "/habit/[title]",
+                        params: { title: habit.title },
+                      });
+                    }}
+                  >
+                    <Text style={[styles.buttonText]}>View Details</Text>
+                  </Pressable>
+                </View>
+              )}
+            </Pressable>
+          );
+        })}
+        <Pressable
+          style={styles.addContainer}
+          onPress={() => router.push("/habit/add")}
+        >
+          <Ionicons name={"add-circle-outline"} size={30} />
+        </Pressable>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  screen: {
+    flex: 1,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  header: {
+    height: 60,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  settingsContainer: {
+    marginRight: 25,
+    alignItems: "flex-end",
+  },
+  container: {
+    justifyContent: "flex-start",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 10,
+  },
+  habitContainer: {
+    width: 390,
+    minHeight: 40,
+    backgroundColor: Colors.backgroundLightGray,
+    borderRadius: 5,
+    padding: 10,
+  },
+  streakContainer: {
+    flexDirection: "row",
+  },
+  habitHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  expandedContent: {
+    gap: 6,
+    marginTop: 10,
+  },
+  button: {
+    borderRadius: 5,
+    paddingLeft: 2,
+    paddingRight: 2,
+    alignSelf: "flex-end",
+  },
+  buttonText: {
+    color: "white",
+  },
+  addContainer: {
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 10,
   },
 });
