@@ -26,7 +26,7 @@ export default function WeekdayDisplay({ selected, color }: Props) {
 
         return (
           <View
-            style={[styles.dayButton, isSelected && {backgroundColor: color}]}
+            style={[styles.dayButton, isSelected && { backgroundColor: color }]}
             key={day.value}
           >
             <Text style={isSelected && styles.dayTextSelected}>
